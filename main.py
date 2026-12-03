@@ -52,6 +52,13 @@ def _run_self_test(window) -> int:
         app.processEvents()
         assert "exp" in ode.result.text.toPlainText(), ode.result.text.toPlainText()
 
+        from clevercalc.core.updater import is_newer
+        assert is_newer("0.2.0", "0.1.0"), "version comparison failed"
+        if os.environ.get("CLEVERCALC_SELF_TEST_UPDATE") == "1":
+            # CI 可显式打开网络自检,避免离线构建时误报失败
+            from clevercalc.core.updater import fetch_update_info
+            assert fetch_update_info(timeout=10).version, "update fetch failed"
+
         from clevercalc.ui.plotter import PlotDialog
         plot = PlotDialog("x**2", window.theme.colors, window)
         plot.render()

@@ -12,17 +12,21 @@
 
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel,
     QMainWindow, QMessageBox, QPushButton, QStackedWidget,
     QStatusBar, QVBoxLayout, QWidget,
 )
 
+from .. import __version__
 from ..core.history import HistoryStore
+from ..core.updater import is_newer
 from .async_runner import TaskRunner
 from .context import AppContext
 from .dialogs import AboutDialog, HelpDialog, HistoryDialog
@@ -31,6 +35,8 @@ from .pages.calculus import CalculusPage
 from .pages.matrix import MatrixPage
 from .pages.ode import OdePage
 from .theme import MODULE_LABELS, PALETTES, SCALE_LABELS, ThemeManager
+from .update_check import UpdateSignals, start_update_check
+from .update_dialog import UpdateDialog
 
 MODULE_KEYS = ["calculus", "matrix", "ode"]
 PAGE_CLASSES = {
@@ -56,6 +62,10 @@ class MainWindow(QMainWindow):
         self._migrate_history()
         self.runner = TaskRunner(self)
         self.ctx = AppContext(app, self.settings, self.history, self.theme, self.runner)
+        self._update_checking = False
+        self._update_manual = False
+        self._update_signals: UpdateSignals | None = None
+        self._update_thread = None
 
         self.pages: dict[str, QWidget] = {}
         self._current = module if module in MODULE_KEYS else "calculus"
@@ -69,6 +79,8 @@ class MainWindow(QMainWindow):
         self.switch_module(self._current, initial=True)
         self._refresh_chrome()
         self.statusBar().showMessage("就绪 · 输入表达式后按 Enter 计算", 4000)
+        # 启动后延迟检查,避免和首次布局/绘图抢资源
+        QTimer.singleShot(2200, self._auto_check_updates)
 
     # ============================================================== 界面
 
@@ -269,6 +281,21 @@ class MainWindow(QMainWindow):
         self._font_button.setMenu(scale_menu)
 
         help_menu = bar.addMenu("帮助(&H)")
+        self.act_update = QAction("检查更新(&U)…", self)
+        self.act_update.triggered.connect(lambda: self.check_updates(manual=True))
+        help_menu.addAction(self.act_update)
+        self.act_auto_update = QAction("启动时检查更新", self)
+        self.act_auto_update.setCheckable(True)
+        try:
+            self.act_auto_update.setChecked(
+                bool(self.settings.value("update/auto_check", True, type=bool)))
+        except TypeError:
+            self.act_auto_update.setChecked(True)
+        self.act_auto_update.toggled.connect(
+            lambda checked: self.settings.setValue(
+                "update/auto_check", bool(checked)))
+        help_menu.addAction(self.act_auto_update)
+        help_menu.addSeparator()
         help_action = QAction("使用帮助(&F1)", self)
         help_action.setShortcut("F1")
         help_action.triggered.connect(self.open_help)
@@ -431,6 +458,95 @@ class MainWindow(QMainWindow):
     def _open_about(self) -> None:
         AboutDialog(self, self.theme.colors).exec()
 
+    # ============================================================== 更新检查
+
+    def _auto_check_updates(self) -> None:
+        if self._history_override:
+            return
+        if os.environ.get("CLEVERCALC_NO_UPDATE_CHECK", "").lower() in {
+                "1", "true", "yes", "on"}:
+            return
+        try:
+            enabled = bool(self.settings.value(
+                "update/auto_check", True, type=bool))
+        except TypeError:
+            enabled = True
+        if not enabled:
+            return
+        try:
+            last = float(self.settings.value("update/last_check", 0) or 0)
+        except (TypeError, ValueError):
+            last = 0.0
+        if time.time() - last < 12 * 3600:
+            return
+        self.check_updates(manual=False)
+
+    def check_updates(self, manual: bool = False) -> None:
+        if self._update_checking:
+            if manual:
+                self.statusBar().showMessage("正在检查更新,请稍候…", 3000)
+            return
+        self._update_checking = True
+        self._update_manual = manual
+        self.act_update.setEnabled(False)
+        self.statusBar().showMessage("正在检查更新…")
+        self._update_signals, self._update_thread = start_update_check(
+            self._on_update_checked)
+
+    def _on_update_checked(self, info, error: str) -> None:
+        self._update_checking = False
+        self.act_update.setEnabled(True)
+        manual = self._update_manual
+        self.settings.setValue("update/last_check", time.time())
+        if error:
+            if manual:
+                QMessageBox.warning(
+                    self, "检查更新",
+                    "检查更新失败,请确认网络连接后重试。\n\n"
+                    + error[:500])
+            else:
+                self.statusBar().showMessage(
+                    "自动检查更新失败,可在“帮助 → 检查更新”中重试", 5000)
+            return
+        if info is None:
+            return
+        try:
+            newer = is_newer(info.version, __version__)
+        except ValueError:
+            if manual:
+                QMessageBox.warning(
+                    self, "检查更新",
+                    f"更新信息中的版本号无法识别:{info.version}")
+            return
+        if not newer:
+            if manual:
+                QMessageBox.information(
+                    self, "检查更新",
+                    f"当前已是最新版本 v{__version__}。")
+            else:
+                self.statusBar().showMessage(
+                    f"已是最新版本 v{__version__}", 4000)
+            return
+
+        skipped = str(self.settings.value("update/skipped_version", "") or "")
+        if not manual and skipped == info.version:
+            self.statusBar().showMessage(
+                f"新版本 {info.version} 已跳过,可在帮助菜单手动检查", 5000)
+            return
+
+        dialog = UpdateDialog(info, __version__, self)
+        dialog.exec()
+        if dialog.skip:
+            self.settings.setValue("update/skipped_version", info.version)
+        if dialog.action == "download" and info.download_urls:
+            url = info.download_urls[0]
+            if not QDesktopServices.openUrl(QUrl(url)):
+                QMessageBox.warning(self, "打开下载页", f"无法打开链接:\n{url}")
+        elif dialog.action == "release":
+            if not QDesktopServices.openUrl(QUrl(info.release_url)):
+                QMessageBox.warning(
+                    self, "打开发布页", f"无法打开链接:\n{info.release_url}")
+
     # ============================================================== 窗口状态
 
     def _restore_geometry(self) -> None:
@@ -507,5 +623,10 @@ class MainWindow(QMainWindow):
             page.dispose()
             if page.placeholder_open():
                 page.placeholder_dialog.hide()
+        if self._update_signals is not None:
+            try:
+                self._update_signals.checked.disconnect(self._on_update_checked)
+            except (RuntimeError, TypeError):
+                pass
         self._save_state()
         event.accept()

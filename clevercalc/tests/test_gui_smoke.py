@@ -43,9 +43,11 @@ def main() -> int:
     app.setStyle("Fusion")
 
     from clevercalc.core.history import HistoryStore
+    from clevercalc.core.updater import UpdateInfo
     from clevercalc.ui.dialogs import HistoryDialog
     from clevercalc.ui.main_window import MainWindow
     from clevercalc.ui.plotter import PlotDialog
+    from clevercalc.ui.update_dialog import UpdateDialog
 
     with tempfile.TemporaryDirectory(prefix="clevercalc-test-") as tmp:
         tmp_path = Path(tmp)
@@ -61,6 +63,18 @@ def main() -> int:
         check("主窗口构建", win.size().width() >= 1000, str(win.size()))
         check("三个页面", set(win.pages) == {"calculus", "matrix", "ode"})
         check("初始模块", win._current in win.pages)
+        check("检查更新菜单", win.act_update.text().startswith("检查更新"))
+        check("自动更新开关", win.act_auto_update.isCheckable())
+        check("测试模式不自动联网", win._history_override)
+
+        update_info = UpdateInfo(
+            "0.2.0", ("新功能",), ("https://example.com/setup.exe",),
+            "https://example.com/release", "测试源")
+        update_dialog = UpdateDialog(update_info, "0.1.0", win)
+        check("更新窗口标题", update_dialog.windowTitle() == "检查更新")
+        check("更新下载按钮", update_dialog.download_btn.isEnabled())
+        check("更新跳过选项", update_dialog.skip_box.text() == "跳过此版本")
+        update_dialog.close()
 
         # ---------------- 微积分 ----------------
         calc = win.pages["calculus"]

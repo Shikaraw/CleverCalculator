@@ -2,6 +2,10 @@
 
 **当前版本：v0.1.0**
 
+GitHub 仓库：<https://github.com/Shikaraw/CleverCalculator>
+
+自动检查更新默认走 GitHub 的 **jsDelivr 镜像**，国内网络也可以正常检查。
+
 把原来三个独立的 PySide6 小应用 —— **微积分计算器、矩阵计算器、微分方程求解器** ——
 合并成一个桌面程序：一个窗口、一套键盘、一套手写排版、一份历史记录、三套主题。
 
@@ -74,8 +78,33 @@
 - 字号：小 / 中 / 大三档，主题、字号、当前模块、窗口大小都会记忆
 - 顶部三个分段按钮切换模块，也可用 `Ctrl+1/2/3`
 - 计算结果显示耗时；后台计算时状态栏高亮
+- 启动 2 秒后在后台检查更新，默认 12 小时最多检查一次；可在「帮助 → 检查更新」手动检查
 - 关闭确认可勾选“下次不再询问”，也可在「文件 → 退出时确认」重新打开
 - 窗口最小 1000×640；内容超出时页面自动出现滚动条
+
+### 自动检查更新
+
+- 检查地址是仓库根目录的 [`version.json`](version.json)，按以下顺序读取：
+  1. `cdn.jsdelivr.net/gh/Shikaraw/CleverCalculator@main/version.json`（GitHub 镜像，默认）
+  2. `raw.githubusercontent.com/.../version.json`（GitHub 原始地址）
+  3. `gh-proxy.com/https://raw.githubusercontent.com/...`（代理镜像）
+- 发现新版本时弹窗显示版本号、更新说明和下载按钮；下载按钮优先走镜像下载地址，
+  也可以直接打开发布页。**不会静默下载或静默安装**。
+
+![检查更新](docs/screenshots/light_update.png)
+- 「帮助 → 启动时检查更新」可关闭自动检查；勾选“跳过此版本”后，该版本不再自动提示，
+  但仍可手动检查。
+- 可用环境变量 `CLEVERCALC_UPDATE_URL` 覆盖更新源（多个 URL 用逗号分隔），
+  方便内网或调试：
+
+  ```powershell
+  $env:CLEVERCALC_UPDATE_URL = "https://example.com/version.json"
+  python main.py
+  ```
+
+- 发布新版本时：修改 `__version__` 和 `version.json` 的 `version`、`release_url`、
+  `download_url`、`mirror_download_url`、`notes`，重新构建并上传安装包到 GitHub Releases，
+  再提交 `version.json` 即可。
 
 ## 快速开始
 
@@ -199,6 +228,7 @@ release/CleverCalculator-Setup-v0.1.0.exe               # 安装程序
 CleverCalculator/
 ├─ main.py                     # 统一入口
 ├─ start.bat
+├─ version.json                # 更新检查元数据（版本/说明/下载地址）
 ├─ requirements.txt
 ├─ CleverCalculator.spec       # PyInstaller 打包配置
 ├─ build_release.ps1           # 测试 + exe + 绿色包 + 安装程序
@@ -224,10 +254,13 @@ CleverCalculator/
    │  ├─ ode_engine.py         # 微分方程引擎
    │  ├─ display.py            # 引擎文本 → 展示模型（math/copy/insert）
    │  ├─ history.py            # 统一历史、迁移、去重、原子保存
+   │  ├─ updater.py            # 版本比较、jsDelivr/Raw/代理更新源
    │  ├─ mathutil.py           # 括号/占位符/顶层分割
    │  └─ errors.py
    ├─ ui/
-   │  ├─ main_window.py        # 主窗口、菜单、模块切换、状态栏
+   │  ├─ main_window.py        # 主窗口、菜单、模块切换、状态栏、更新检查
+   │  ├─ update_check.py       # 后台线程检查更新
+   │  ├─ update_dialog.py      # 新版本提示窗
    │  ├─ theme.py              # 3 主题 × 3 强调色 × 字号 → QSS
    │  ├─ mathtex.py            # mathtext 渲染、矩阵、操作链、缓存
    │  ├─ widgets.py            # MathInput / Keypad / Sidebar / ResultPanel / ChainView
@@ -239,6 +272,7 @@ CleverCalculator/
    │  └─ pages/                # base + calculus/matrix/ode
    └─ tests/
       ├─ test_engines.py       # 引擎回归测试
+      ├─ test_updater.py       # 版本比较/更新源解析测试
       └─ test_gui_smoke.py     # 离屏 GUI 冒烟测试
 ```
 
@@ -246,10 +280,12 @@ CleverCalculator/
 
 ```bash
 python -m clevercalc.tests.test_engines
+python -m clevercalc.tests.test_updater
 python -m clevercalc.tests.test_gui_smoke
 ```
 
 - 引擎测试覆盖三个引擎的常用输入、边界、异常和矩阵关系判断回归。
+- 更新测试覆盖版本号比较、预发布后缀、更新源覆盖和 JSON 解析，不访问网络。
 - GUI 冒烟测试在 `offscreen` 下构建完整窗口，覆盖计算、占位符、绘图、矩阵操作链、
   回退、历史、主题/字号切换、模块切换和关闭保存；使用临时 `QSettings` 与临时历史，
   不会污染 `data/hiscal.json`。
@@ -274,7 +310,9 @@ python -m clevercalc.tests.test_gui_smoke
 - Matplotlib mathtext 不是完整 LaTeX，少数命令会退回纯文本显示。
 - 3D 曲面只绘制实部；复数结果会取实部并提示。
 - 相似判断依赖约当标准形，含大量符号的矩阵可能退化到最小多项式比较。
-- 目前只提供源码运行方式，没有打包成 exe/安装包；`legacy/` 里的旧应用仍可单独运行。
+- 更新检查依赖 GitHub 仓库中的 `version.json` 和 Releases 安装包；如果镜像尚未刷新，
+  可以稍后重试或走 GitHub 原始地址。
+- 构建未做代码签名，Windows 可能显示“未知发布者”。
 
 ## 旧版
 

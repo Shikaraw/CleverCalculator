@@ -27,6 +27,8 @@ if (-not $SkipTests) {
     Write-Step "Running engine tests"
     $env:PYTHONIOENCODING = "utf-8"
     Invoke-Checked "engine tests" { & $python -m clevercalc.tests.test_engines }
+    Write-Step "Running updater tests"
+    Invoke-Checked "updater tests" { & $python -m clevercalc.tests.test_updater }
     Write-Step "Running GUI smoke tests"
     Invoke-Checked "GUI tests" { & $python -m clevercalc.tests.test_gui_smoke }
 }
@@ -59,6 +61,11 @@ CleverCalculator v$version
 历史记录默认保存在本目录的 data\hiscal.json;如果本目录不可写,
 会自动改用 %LOCALAPPDATA%\CleverCalculator\hiscal.json。
 也可以用环境变量 CLEVERCALC_DATA_DIR 指定数据目录。
+
+自动检查更新:
+    启动时通过 jsDelivr 镜像检查 GitHub 上的 version.json,
+    也可以在“帮助 → 检查更新”中手动检查。
+    GitHub: https://github.com/Shikaraw/CleverCalculator
 
 命令行自检:
     CleverCalculator.exe --self-test

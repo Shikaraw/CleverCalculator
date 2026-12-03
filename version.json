@@ -1,0 +1,12 @@
+{
+  "version": "0.1.0",
+  "release_url": "https://github.com/Shikaraw/CleverCalculator/releases/tag/v0.1.0",
+  "download_url": "https://github.com/Shikaraw/CleverCalculator/releases/download/v0.1.0/CleverCalculator-Setup-v0.1.0.exe",
+  "mirror_download_url": "https://gh-proxy.com/https://github.com/Shikaraw/CleverCalculator/releases/download/v0.1.0/CleverCalculator-Setup-v0.1.0.exe",
+  "notes": [
+    "微积分、矩阵、微分方程三合一",
+    "支持启动时自动检查更新(jsDelivr 镜像)",
+    "修复矩阵合同/相似判断与操作链终点",
+    "新增后台计算、占位符批量填写、统一历史记录和 2D/3D 绘图"
+  ]
+}
