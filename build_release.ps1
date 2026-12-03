@@ -101,8 +101,14 @@ Compress-Archive -Path (Join-Path $distDir "*") -DestinationPath $zip -Force
 Write-Step "Building installer with Inno Setup"
 $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $iscc) {
-    $candidate = Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"
-    if (Test-Path -LiteralPath $candidate) { $iscc = $candidate }
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+        "C:\Program Files\Inno Setup 6\ISCC.exe"
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) { $iscc = $candidate; break }
+    }
 }
 if (-not $iscc) {
     throw "ISCC.exe not found. Install Inno Setup 6 first."
