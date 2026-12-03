@@ -504,11 +504,13 @@ class MainWindow(QMainWindow):
                     self, "检查更新",
                     "检查更新失败,请确认网络连接后重试。\n\n"
                     + error[:500])
+                self.statusBar().showMessage("检查更新失败", 5000)
             else:
                 self.statusBar().showMessage(
                     "自动检查更新失败,可在“帮助 → 检查更新”中重试", 5000)
             return
         if info is None:
+            self.statusBar().showMessage("未获取到更新信息", 5000)
             return
         try:
             newer = is_newer(info.version, __version__)
@@ -535,9 +537,21 @@ class MainWindow(QMainWindow):
             return
 
         dialog = UpdateDialog(info, __version__, self)
+        self.statusBar().showMessage(f"发现新版本 {info.version}", 0)
         dialog.exec()
         if dialog.skip:
             self.settings.setValue("update/skipped_version", info.version)
+            self.statusBar().showMessage(
+                f"已跳过新版本 {info.version}", 5000)
+        elif dialog.action == "download" and info.download_urls:
+            self.statusBar().showMessage(
+                f"已打开 {info.version} 的下载入口", 6000)
+        elif dialog.action == "release":
+            self.statusBar().showMessage(
+                f"已打开 {info.version} 的发布页", 6000)
+        else:
+            self.statusBar().showMessage(
+                f"新版本 {info.version} 可用,可从帮助菜单再次检查", 6000)
         if dialog.action == "download" and info.download_urls:
             url = info.download_urls[0]
             if not QDesktopServices.openUrl(QUrl(url)):
