@@ -108,6 +108,15 @@ GitHub 仓库：<https://github.com/Shikaraw/CleverCalculator>
   `installer/version_info.txt` 的版本号；重新构建后提交并推送 `v*` 标签，
   GitHub Actions 会自动把安装包上传到 Releases。
 
+## Android 版
+
+同一套纯 Python 数学核心已复用到 Android：Kotlin + Jetpack Compose + Chaquopy，
+包含微积分、矩阵、微分方程三个页面、本地 KaTeX 公式渲染、历史记录，以及一个
+**桌面小部件**（显示最近结果，一键打开对应模块）。
+
+源码在 [`android/`](android/)，构建与安装说明见 [`android/README.md`](android/README.md)。
+Android 工程有独立的 GitHub Actions 工作流，push 后会自动构建 debug APK。
+
 ## 快速开始
 
 要求 **Python 3.10+**（开发环境为 3.11.9），Windows 10/11。
@@ -281,6 +290,11 @@ CleverCalculator/
       ├─ test_engines.py       # 引擎回归测试
       ├─ test_updater.py       # 版本比较/更新源解析测试
       └─ test_gui_smoke.py     # 离屏 GUI 冒烟测试
+
+android/                       # Kotlin + Compose + Chaquopy Android 版
+├─ app/src/main/java/...       # 三模块 UI、历史、KaTeX、桌面组件
+├─ app/src/main/python/        # engine_api.py + 与桌面共享的 core
+└─ tests/                      # Python 桥接/LaTeX 测试
 ```
 
 ## 测试
@@ -289,10 +303,12 @@ CleverCalculator/
 python -m clevercalc.tests.test_engines
 python -m clevercalc.tests.test_updater
 python -m clevercalc.tests.test_gui_smoke
+python -m unittest discover -s android/tests -p "test_*.py" -v
 ```
 
 - 引擎测试覆盖三个引擎的常用输入、边界、异常和矩阵关系判断回归。
 - 更新测试覆盖版本号比较、预发布后缀、更新源覆盖和 JSON 解析，不访问网络。
+- Android 测试不启动模拟器，直接验证 Python 桥接的 JSON 协议与 LaTeX 转换。
 - GUI 冒烟测试在 `offscreen` 下构建完整窗口，覆盖计算、占位符、绘图、矩阵操作链、
   回退、历史、主题/字号切换、模块切换和关闭保存；使用临时 `QSettings` 与临时历史，
   不会污染 `data/hiscal.json`。

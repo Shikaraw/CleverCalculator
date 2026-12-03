@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- 新增 Android 版：Kotlin + Jetpack Compose + Chaquopy，复用微积分/矩阵/微分方程核心；
+- Android 端使用本地 KaTeX 渲染公式，支持历史记录与深色主题；
+- 新增桌面小部件（AppWidget）：显示最近结果，一键打开对应模块并支持刷新；
+- 新增 Android GitHub Actions 构建工作流与 Python 桥接测试。
+
 ## [0.1.0] - 2026-12-03
 
 首个合并版本。

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CleverCalculator</string>
+    <string name="widget_name">CleverCalculator 计算器</string>
+    <string name="widget_description">在桌面查看最近一次计算结果，快速打开微积分、矩阵或微分方程。</string>
+    <string name="widget_empty_expr">点击下方按钮开始计算</string>
+    <string name="widget_empty_result">微积分 · 矩阵 · 微分方程</string>
+    <string name="widget_open">打开</string>
+    <string name="widget_refresh">刷新</string>
+    <string name="mode_calculus">微积分</string>
+    <string name="mode_matrix">矩阵</string>
+    <string name="mode_ode">ODE</string>
+</resources>
