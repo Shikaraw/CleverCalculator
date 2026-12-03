@@ -103,8 +103,10 @@ GitHub 仓库：<https://github.com/Shikaraw/CleverCalculator>
   ```
 
 - 发布新版本时：修改 `__version__` 和 `version.json` 的 `version`、`release_url`、
-  `download_url`、`mirror_download_url`、`notes`，重新构建并上传安装包到 GitHub Releases，
-  再提交 `version.json` 即可。
+  `download_url`、`mirror_download_url`、`notes`，同时同步 `build_release.ps1` 的
+  `$version`、`installer/CleverCalculator.iss` 的 `MyAppVersion` 和
+  `installer/version_info.txt` 的版本号；重新构建后提交并推送 `v*` 标签，
+  GitHub Actions 会自动把安装包上传到 Releases。
 
 ## 快速开始
 
@@ -131,6 +133,11 @@ python main.py
 # 需要 PyInstaller 6+ 和 Inno Setup 6（ISCC.exe）
 powershell -ExecutionPolicy Bypass -File .\build_release.ps1
 ```
+
+推送 `v*` 标签会触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
+在 GitHub Actions 的 Windows runner 上跑测试、构建 exe/绿色包/安装程序，并把产物上传到
+GitHub Releases。本仓库的 Release 页面：
+<https://github.com/Shikaraw/CleverCalculator/releases>
 
 如果只想快速打包、跳过测试：
 
