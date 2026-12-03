@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Packaging
+build/
+dist/
+release/
+*.log
+
+# Local data: never commit personal calculation history
+data/*.json
+!data/.gitkeep
+legacy/**/hiscal.json
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
